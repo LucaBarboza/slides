@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análise Fatorial Aplicada a Meio-Campistas (2022/2023)</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f4f9f5;
+      --surface-alt: #e7f2e9;
+      --primary: #2d5a3d;
+      --primary-dark: #193824;
+      --accent: #4c805e;
+      --accent-soft: #cfe3d4;
+      --text: #18241d;
+      --muted: #4f6356;
+      --border: #d4e3d7;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .mono { font-family: var(--mono); font-size: 0.92em; }
+
+    .deck {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      perspective: 1200px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      padding: 3.2vh 4vw 2.2vh 4vw;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translate3d(72px, 0, 0) scale(0.92);
+      will-change: transform, opacity;
+      transition: opacity 0.48s var(--ease), transform 0.6s var(--ease), visibility 0s linear 0.6s;
+    }
+
+    .slide.is-prev {
+      transform: translate3d(-72px, 0, 0) scale(1.06);
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: opacity 0.48s var(--ease), transform 0.6s var(--ease), visibility 0s linear 0s;
+    }
+
+    /* Animações suaves ao entrar no slide (apenas tela) */
+    @keyframes fadeRise {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes drawLine {
+      from { stroke-dashoffset: 1200; }
+      to   { stroke-dashoffset: 0; }
+    }
+    @keyframes growBar {
+      from { transform: scaleY(0); }
+      to   { transform: scaleY(1); }
+    }
+    @keyframes flowDash {
+      from { stroke-dashoffset: 24; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    .slide.active .slide-header  { animation: fadeRise 0.42s var(--ease) both; }
+    .slide.active .cover-title   { animation: fadeRise 0.55s var(--ease) 0.06s both; }
+    .slide.active .cover-rule    { animation: fadeRise 0.45s var(--ease) 0.16s both; }
+    .slide.active .cover-ref     { animation: fadeRise 0.50s var(--ease) 0.24s both; }
+    .slide.active .cover-authors { animation: fadeRise 0.50s var(--ease) 0.34s both; }
+
+    .slide.active li { animation: fadeRise 0.46s var(--ease) both; }
+    .slide.active li:nth-child(1) { animation-delay: 0.10s; }
+    .slide.active li:nth-child(2) { animation-delay: 0.18s; }
+    .slide.active li:nth-child(3) { animation-delay: 0.26s; }
+    .slide.active li:nth-child(4) { animation-delay: 0.34s; }
+
+    .slide.active .box,
+    .slide.active .box-accent,
+    .slide.active .fig-card,
+    .slide.active table {
+      animation: popIn 0.52s var(--ease) 0.12s both;
+    }
+
+    .slide.active tbody tr { transition: background-color 0.2s ease; }
+    .slide.active tbody tr:hover td { background: #e3f2e6; }
+
+    .slide.active .anim-draw {
+      stroke-dasharray: 1200;
+      animation: drawLine 1.15s var(--ease) 0.22s both;
+    }
+    .slide.active .anim-bar {
+      transform-box: fill-box;
+      transform-origin: bottom;
+      animation: growBar 0.65s var(--ease) both;
+    }
+    .slide.active .anim-flow {
+      animation: flowDash 1.4s linear infinite;
+    }
+    .hm-cell {
+      transition: opacity 0.18s ease, stroke-width 0.18s ease;
+      cursor: default;
+    }
+    .hm-cell:hover {
+      stroke: #193824;
+      stroke-width: 2;
+    }
+
+    .slide::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 65%, var(--accent-soft) 100%);
+    }
+
+    .slide-header {
+      margin-bottom: 2vh;
+      padding-bottom: 0.9vh;
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .slide-title {
+      font-size: clamp(2.1rem, 3.3vw, 3.1rem);
+      font-weight: 750;
+      color: var(--primary-dark);
+      line-height: 1.08;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      gap: 2vh;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 0.95rem;
+      color: #89a090;
+      padding-top: 0.5vh;
+      flex-shrink: 0;
+    }
+
+    .prog-bar {
+      position: fixed;
+      left: 0; bottom: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.35s var(--ease);
+      z-index: 50;
+    }
+
+    p, li {
+      font-size: clamp(1.38rem, 2.05vw, 1.98rem);
+      line-height: 1.38;
+      color: var(--text);
+    }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2.1vh;
+    }
+
+    ul li {
+      position: relative;
+      padding-left: 1.85rem;
+    }
+
+    ul li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.54em;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    strong { color: var(--primary-dark); font-weight: 700; }
+    .muted { color: var(--muted); }
+
+    .sub { font-size: clamp(1.2rem, 1.72vw, 1.65rem); line-height: 1.38; }
+    .sub-sm { font-size: clamp(1.06rem, 1.44vw, 1.38rem); line-height: 1.36; }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.2vw;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-45-55 {
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 2vw;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-58-42 {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 2vw;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.5vh;
+      min-height: 0;
+    }
+
+    /* Caixas limpas */
+    .box, .box-accent {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2vh 1.8vw;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1.4vh;
+    }
+
+    .box-accent {
+      border-left: 5px solid var(--primary);
+      border-radius: 8px;
+    }
+
+    .box-title {
+      font-size: clamp(1.32rem, 1.85vw, 1.75rem);
+      font-weight: 750;
+      color: var(--primary);
+    }
+
+    /* Tabelas científicas minimalistas */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(1.1rem, 1.52vw, 1.44rem);
+      background: var(--bg);
+    }
+
+    table.compact { font-size: clamp(0.92rem, 1.16vw, 1.14rem); }
+    table.compact th, table.compact td { padding: 0.55vh 0.6vw; }
+
+    th, td {
+      padding: 1.15vh 0.9vw;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--primary-dark);
+      font-weight: 750;
+      border-top: 2.5px solid var(--primary);
+      border-bottom: 2px solid var(--primary);
+    }
+
+    td:first-child, th:first-child {
+      text-align: left;
+      color: var(--primary-dark);
+    }
+
+    tr.highlight-row td {
+      background: #e9f5ec;
+      font-weight: 700;
+    }
+
+    /* Gráficos SVG */
+    .fig-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8vh 0.7vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .fig-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Capa minimalista (título em 2 linhas, sem bola) */
+    .cover {
+      justify-content: center;
+      align-items: flex-start;
+      padding-left: 6vw;
+      padding-right: 6vw;
+    }
+
+    .cover-pitch {
+      position: absolute;
+      right: 3vw;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32vw;
+      max-width: 450px;
+      opacity: 0.14;
+      pointer-events: none;
+    }
+
+    .cover-title {
+      font-size: clamp(2.05rem, 3.3vw, 3.05rem);
+      font-weight: 750;
+      color: var(--primary-dark);
+      line-height: 1.18;
+      max-width: 100%;
+      margin-bottom: 2.4vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .cover-rule {
+      width: 120px;
+      height: 5px;
+      background: var(--primary);
+      border-radius: 2px;
+      margin-bottom: 2.6vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .cover-ref {
+      font-size: clamp(1.25rem, 1.75vw, 1.58rem);
+      color: var(--muted);
+      margin-bottom: 7vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .cover-authors {
+      border-top: 1.5px solid var(--border);
+      padding-top: 2vh;
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .cover-authors .name {
+      font-size: clamp(1.38rem, 1.9vw, 1.76rem);
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    .cover-authors .meta {
+      font-size: clamp(1.12rem, 1.48vw, 1.38rem);
+      color: var(--muted);
+    }
+
+    /* Impressão / Exportação para PDF (Ctrl+P) */
+    @media print {
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+
+      html, body {
+        width: 1280px;
+        height: auto;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+
+      .deck {
+        width: 1280px !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      .slide {
+        position: relative !important;
+        display: flex !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        transition: none !important;
+        width: 1280px !important;
+        height: 720px !important;
+        padding: 24px 44px 16px 44px !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .slide *, .anim-draw, .anim-bar, .anim-flow {
+        animation: none !important;
+        transition: none !important;
+        opacity: 1 !important;
+        stroke-dashoffset: 0 !important;
+      }
+
+      .prog-bar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck">
+
+    <!-- SLIDE 1: CAPA (sem bola, título em 2 linhas) -->
+    <section class="slide cover active">
+      <svg class="cover-pitch" viewBox="0 0 320 420" fill="none" stroke="#2d5a3d" stroke-width="3" aria-hidden="true">
+        <rect x="12" y="12" width="296" height="396" rx="4"/>
+        <line x1="12" y1="210" x2="308" y2="210"/>
+        <circle cx="160" cy="210" r="54"/>
+        <circle cx="160" cy="210" r="4" fill="#2d5a3d"/>
+        <rect x="78" y="12" width="164" height="68"/>
+        <rect x="116" y="12" width="88" height="28"/>
+        <rect x="78" y="340" width="164" height="68"/>
+        <rect x="116" y="380" width="88" height="28"/>
+      </svg>
+
+      <h1 class="cover-title">Análise Fatorial Aplicada ao Mapeamento<br>de Perfis de <span style="white-space: nowrap;">Meio-Campistas</span></h1>
+      <div class="cover-rule"></div>
+      <p class="cover-ref">Cinco Grandes Ligas Europeias (Temporada 2022/2023)</p>
+      <div class="cover-authors">
+        <div class="name">Luca Ferreira Barboza</div>
+        <div class="meta">MATD47 &middot; Métodos Multivariados A</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: INTRODUÇÃO -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Introdução</h2>
+      </header>
+      <div class="slide-body">
+        <ul>
+          <li>O futebol registra muitas estatísticas correlacionadas entre si pela mesma natureza dos dados.</li>
+          <li>A Análise Fatorial resume essas estatísticas em menos dimensões latentes mais explicativas.</li>
+          <li>Meio-campistas foram escolhidos pela diversidade de funções.</li>
+          <li>O objetivo do estudo é identificar dimensões latentes e mapear perfis de jogadores por meio dos escores fatoriais.</li>
+        </ul>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Base (FBref / Kaggle)</th>
+              <th>Ligas (2022/2023)</th>
+              <th>Amostra (Meio-Campistas)</th>
+              <th>Variáveis</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Football Player Stats</td>
+              <td>5 Ligas (ING, ESP, ITA, ALE, FRA)</td>
+              <td>$n = 165$ (<code>90s &gt;= 15</code>, 0 NAs)</td>
+              <td>$p = 12$</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <footer class="slide-footer">2 / 18</footer>
+    </section>
+
+    <!-- SLIDE 3: INTRODUÇÃO (VARIÁVEIS) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Introdução</h2>
+      </header>
+      <div class="slide-body">
+        <p class="muted">As 12 estatísticas selecionadas (em sua maioria por 90 minutos, além da precisão de passe em %):</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Grupo</th>
+              <th>Variáveis</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Finalização</td>
+              <td class="mono">chutes, chutes_alvo, toques_area</td>
+            </tr>
+            <tr>
+              <td>Criação</td>
+              <td class="mono">passes_chave, passes_area, conducoes_prog</td>
+            </tr>
+            <tr>
+              <td>Construção</td>
+              <td class="mono">passes_certos, precisao_passe (%), passes_terco_final</td>
+            </tr>
+            <tr>
+              <td>Defesa</td>
+              <td class="mono">desarmes_posse, interceptacoes, cortes</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <footer class="slide-footer">3 / 18</footer>
+    </section>
+
+    <!-- SLIDE 4: ANÁLISE DESCRITIVA -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Análise Descritiva</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-45-55">
+          <div class="col">
+            <table class="compact">
+              <thead>
+                <tr><th>Variável</th><th>Média</th><th>DP</th><th>Mín</th><th>Med.</th><th>Máx</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">chutes</td><td>1,24</td><td>0,65</td><td>0,11</td><td>1,08</td><td>4,57</td></tr>
+                <tr><td class="mono">chutes_alvo</td><td>0,39</td><td>0,29</td><td>0,00</td><td>0,33</td><td>1,94</td></tr>
+                <tr><td class="mono">toques_area</td><td>1,60</td><td>1,19</td><td>0,00</td><td>1,29</td><td>6,16</td></tr>
+                <tr><td class="mono">passes_chave</td><td>1,23</td><td>0,72</td><td>0,14</td><td>1,04</td><td>3,60</td></tr>
+                <tr><td class="mono">passes_area</td><td>0,93</td><td>0,66</td><td>0,00</td><td>0,80</td><td>4,69</td></tr>
+                <tr><td class="mono">conducoes_prog</td><td>1,56</td><td>0,95</td><td>0,18</td><td>1,33</td><td>4,14</td></tr>
+                <tr><td class="mono">passes_certos</td><td>39,57</td><td>12,33</td><td>18,00</td><td>39,70</td><td>88,40</td></tr>
+                <tr><td class="mono">precisao_passe</td><td>79,75</td><td>6,17</td><td>61,10</td><td>80,70</td><td>94,20</td></tr>
+                <tr><td class="mono">passes_terco_final</td><td>4,22</td><td>1,77</td><td>1,09</td><td>3,95</td><td>9,22</td></tr>
+                <tr><td class="mono">desarmes_posse</td><td>1,15</td><td>0,45</td><td>0,07</td><td>1,08</td><td>2,64</td></tr>
+                <tr><td class="mono">interceptacoes</td><td>0,97</td><td>0,46</td><td>0,00</td><td>1,06</td><td>2,26</td></tr>
+                <tr><td class="mono">cortes</td><td>1,04</td><td>0,60</td><td>0,00</td><td>0,97</td><td>3,15</td></tr>
+              </tbody>
+            </table>
+            <div class="box-accent" style="flex: 1; padding: 2vh 1.6vw;">
+              <p class="sub">Foi utilizada a matriz de correlações $\mathbf{R}$ por haver escalas distintas entre as variáveis.</p>
+              <p class="sub">A maioria apresenta assimetria à direita (com <span class="mono">precisao_passe</span> à esquerda), indicando forte indício de não-normalidade.</p>
+            </div>
+          </div>
+          <div class="fig-card" id="chart-hist"></div>
+        </div>
+      </div>
+      <footer class="slide-footer">4 / 18</footer>
+    </section>
+
+    <!-- SLIDE 5: MATRIZ DE CORRELAÇÕES (GRÁFICO GIGANTE SOZINHO) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Matriz de Correlações</h2>
+      </header>
+      <div class="slide-body">
+        <div class="fig-card" id="chart-corr" style="padding: 0.4vh 0.4vw;"></div>
+      </div>
+      <footer class="slide-footer">5 / 18</footer>
+    </section>
+
+    <!-- SLIDE 6: MATRIZ DE CORRELAÇÕES (GRUPOS E HEYWOOD) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Matriz de Correlações</h2>
+      </header>
+      <div class="slide-body">
+        <div class="box">
+          <div class="box-title">4 Grupos</div>
+          <ul style="gap: 1.8vh;">
+            <li class="sub"><strong>Finalização:</strong> <span class="mono">chutes</span>, <span class="mono">chutes_alvo</span> e <span class="mono">toques_area</span> (0,70 a 0,88; negativas com defesa).</li>
+            <li class="sub"><strong>Criação:</strong> <span class="mono">passes_chave</span>, <span class="mono">passes_area</span> (0,74) e <span class="mono">conducoes_prog</span> (0,62 com <span class="mono">toques_area</span>).</li>
+            <li class="sub"><strong>Construção:</strong> <span class="mono">passes_certos</span>, <span class="mono">precisao_passe</span> e <span class="mono">passes_terco_final</span> (0,53 a 0,85).</li>
+            <li class="sub"><strong>Defesa:</strong> <span class="mono">desarmes_posse</span>, <span class="mono">interceptacoes</span> e <span class="mono">cortes</span> (0,32 a 0,50; negativas com o ataque, até -0,56).</li>
+          </ul>
+        </div>
+
+        <div class="box-accent">
+          <p class="sub">Existe risco de casos de Heywood na estimação por conta das correlações muito altas entre <span class="mono">chutes</span> e <span class="mono">chutes_alvo</span> (0,88) e entre <span class="mono">passes_certos</span> e <span class="mono">passes_terco_final</span> (0,85).</p>
+        </div>
+      </div>
+      <footer class="slide-footer">6 / 18</footer>
+    </section>
+
+    <!-- SLIDE 7: FATORABILIDADE -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Fatorabilidade</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-45-55">
+          <div class="col">
+            <div class="box" style="flex: 1;">
+              <div class="box-title">Teste de Bartlett</div>
+              <table>
+                <thead><tr><th>$\chi^2$</th><th>gl</th><th>Valor-$p$</th></tr></thead>
+                <tbody><tr><td>1329,92</td><td>66</td><td>$1{,}39 \times 10^{-234}$</td></tr></tbody>
+              </table>
+              <p class="sub-sm" style="margin-top: 0.6vh;">Rejeita $H_0$ ($\boldsymbol{\rho} = \mathbf{I}_{12}$), mas é sensível à provável não-normalidade dos dados.</p>
+            </div>
+
+            <div class="box-accent">
+              <div class="box-title">KMO Global</div>
+              <table>
+                <thead><tr><th>Medida</th><th>MSA</th></tr></thead>
+                <tbody><tr><td>Global</td><td><strong>0,799</strong></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="box" style="flex: 1; justify-content: space-between;">
+              <div class="box-title">KMO Individual (MSA)</div>
+              <table class="compact">
+                <thead><tr><th>Variável</th><th>MSA</th><th>Variável</th><th>MSA</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono"><strong>conducoes_prog</strong></td><td><strong>0,910</strong></td><td class="mono">desarmes_posse</td><td>0,829</td></tr>
+                  <tr><td class="mono">toques_area</td><td>0,881</td><td class="mono">chutes_alvo</td><td>0,813</td></tr>
+                  <tr><td class="mono">interceptacoes</td><td>0,878</td><td class="mono">chutes</td><td>0,796</td></tr>
+                  <tr><td class="mono">cortes</td><td>0,866</td><td class="mono">passes_terco_final</td><td>0,686</td></tr>
+                  <tr><td class="mono">passes_area</td><td>0,838</td><td class="mono">precisao_passe</td><td>0,635</td></tr>
+                  <tr><td class="mono">passes_chave</td><td>0,831</td><td class="mono"><strong>passes_certos</strong></td><td><strong>0,586</strong></td></tr>
+                </tbody>
+              </table>
+              <p class="sub-sm">O maior valor foi em <span class="mono">conducoes_prog</span> (0,910), com 8 variáveis entre 0,796 e 0,881; o menor foi <span class="mono">passes_certos</span> (0,586), ainda acima de 0,50.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="slide-footer">7 / 18</footer>
+    </section>
+
+    <!-- SLIDE 8: NÚMERO DE FATORES -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Número de Fatores</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-45-55">
+          <div class="col">
+            <table class="compact">
+              <thead>
+                <tr><th>Fator</th><th>Autov. ($\mathbf{R}$)</th><th>Prop. (%)</th><th>Acum. (%)</th><th>Obs. (AF)</th><th>Simulado</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td>4,964</td><td>41,4</td><td>41,4</td><td>4,479</td><td>0,644</td></tr>
+                <tr><td>2</td><td>2,542</td><td>21,2</td><td>62,5</td><td>1,636</td><td>0,370</td></tr>
+                <tr><td>3</td><td>1,062</td><td>8,8</td><td>71,4</td><td>0,495</td><td>0,271</td></tr>
+                <tr class="highlight-row"><td>4</td><td>0,902</td><td>7,5</td><td>78,9</td><td>0,283</td><td>0,195</td></tr>
+                <tr><td>5</td><td>0,695</td><td>5,8</td><td>84,7</td><td>0,066</td><td>0,126</td></tr>
+                <tr><td>6</td><td>0,456</td><td>3,8</td><td>88,5</td><td>-0,011</td><td>0,063</td></tr>
+              </tbody>
+            </table>
+            <div class="box-accent" style="flex: 1;">
+              <ul style="gap: 1.5vh;">
+                <li class="sub"><strong>Critério de Kaiser ($\theta_j \ge 1$):</strong> $m = 3$ (71,4% acumulada; $\theta_4 = 0{,}902$).</li>
+                <li class="sub"><strong>Análise Paralela:</strong> $m = 4$.</li>
+                <li class="sub">Foram testados $m = 3$ e $m = 4$ na estimação para comparar ajuste e estabilidade.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="fig-card" id="chart-pa"></div>
+        </div>
+      </div>
+      <footer class="slide-footer">8 / 18</footer>
+    </section>
+
+    <!-- SLIDE 9: ESTIMAÇÃO (m=3 x m=4) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Estimação</h2>
+      </header>
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr><th>Modelo</th><th>Máx. $h^2$</th><th>RMSR</th><th>RMSEA</th><th>TLI</th><th>BIC</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">m = 3 (MV)</td><td>0,995</td><td>0,063</td><td>0,135</td><td>0,840</td><td>-35,57</td></tr>
+            <tr><td class="mono">m = 3 (MEP)</td><td><strong>1,057</strong></td><td>0,052</td><td>-</td><td>-</td><td>-</td></tr>
+            <tr class="highlight-row"><td class="mono">m = 4 (MV)</td><td>0,979</td><td>0,030</td><td>0,083</td><td>0,939</td><td>-71,21</td></tr>
+            <tr><td class="mono">m = 4 (MEP)</td><td>0,981</td><td>0,026</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+
+        <ul>
+          <li>Com $m = 3$, houve caso de Heywood no MEP ($h^2 = 1{,}057$) e a MV ficou muito próxima de 1 (0,995).</li>
+          <li>Com $m = 4$, ambos os métodos ficam sem Heywood e o RMSR cai pela metade (0,030 e 0,026).</li>
+          <li>Foi definido $m = 4$ fatores pela melhora expressiva na MV em RMSEA, TLI e BIC.</li>
+        </ul>
+      </div>
+      <footer class="slide-footer">9 / 18</footer>
+    </section>
+
+    <!-- SLIDE 10: ESTIMAÇÃO (MEP x MV) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Estimação</h2>
+      </header>
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr><th>Método ($m = 4$)</th><th>Fator 1 (%)</th><th>Fator 2 (%)</th><th>Fator 3 (%)</th><th>Fator 4 (%)</th><th>Acumulada (%)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>MEP (pa)</td><td>38,8</td><td>19,8</td><td>5,8</td><td>5,1</td><td>69,5</td></tr>
+            <tr class="highlight-row"><td>MV (ml)</td><td>34,8</td><td>21,1</td><td>7,4</td><td>5,7</td><td>69,1</td></tr>
+          </tbody>
+        </table>
+
+        <div class="box-accent">
+          <ul style="gap: 1.8vh;">
+            <li class="sub">O MCP não foi adotado porque trabalha com a variância total, enquanto queremos modelar fatores comuns.</li>
+            <li class="sub">MEP e MV tiveram variâncias acumuladas muito próximas (69,5% x 69,1%), indicando que a não-normalidade não afetou muito o modelo.</li>
+            <li class="sub">Foi escolhido o modelo MV por fornecer testes e índices globais de ajuste ($\chi^2$, RMSEA, TLI e BIC).</li>
+          </ul>
+        </div>
+      </div>
+      <footer class="slide-footer">10 / 18</footer>
+    </section>
+
+    <!-- SLIDE 11: MODELO OBLÍQUO (SÓ PHI) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Modelo Oblíquo</h2>
+      </header>
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr><th>Matriz $\Phi$</th><th>F1_Construcao</th><th>F2_Finalizacao</th><th>F3_Criacao</th><th>F4_Defesa</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>F1_Construcao</td><td>1,000</td><td>-0,168</td><td>0,004</td><td>0,103</td></tr>
+            <tr><td>F2_Finalizacao</td><td>-0,168</td><td>1,000</td><td><strong>0,537</strong></td><td><strong>-0,648</strong></td></tr>
+            <tr><td>F3_Criacao</td><td>0,004</td><td><strong>0,537</strong></td><td>1,000</td><td><strong>-0,487</strong></td></tr>
+            <tr><td>F4_Defesa</td><td>0,103</td><td><strong>-0,648</strong></td><td><strong>-0,487</strong></td><td>1,000</td></tr>
+          </tbody>
+        </table>
+
+        <div class="box-accent">
+          <p class="sub">Foi utilizado o modelo oblíquo com rotação Promax pois há correlações muito fortes entre três fatores: Finalização e Defesa (-0,648), Finalização e Criação (0,537) e Defesa e Criação (-0,487).</p>
+          <p class="sub">O fator de Construção mostrou-se praticamente independente dos demais (-0,168, 0,004 e 0,103).</p>
+        </div>
+      </div>
+      <footer class="slide-footer">11 / 18</footer>
+    </section>
+
+    <!-- SLIDE 12: CARGAS FATORIAIS E ESTRUTURA (SÓ OS 2 MAPAS) -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Cargas Fatoriais e Estrutura</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="fig-card" id="chart-P"></div>
+          <div class="fig-card" id="chart-S"></div>
+        </div>
+      </div>
+      <footer class="slide-footer">12 / 18</footer>
+    </section>
+
+    <!-- SLIDE 13: INTERPRETAÇÃO E COMUNALIDADES -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Interpretação e Comunalidades</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-58-42">
+          <div class="fig-card" id="chart-diag"></div>
+          <div class="col">
+            <table class="compact">
+              <thead><tr><th>Variável</th><th>$h^2 = \operatorname{diag}(\mathbf{P}\mathbf{S}')$</th><th>$u^2 = 1 - h^2$</th></tr></thead>
+              <tbody>
+                <tr class="highlight-row"><td class="mono">passes_certos</td><td>0,979</td><td>0,021</td></tr>
+                <tr><td class="mono">chutes</td><td>0,943</td><td>0,057</td></tr>
+                <tr><td class="mono">chutes_alvo</td><td>0,834</td><td>0,166</td></tr>
+                <tr><td class="mono">precisao_passe</td><td>0,811</td><td>0,189</td></tr>
+                <tr><td class="mono">passes_terco_final</td><td>0,772</td><td>0,228</td></tr>
+                <tr><td class="mono">passes_area</td><td>0,767</td><td>0,233</td></tr>
+                <tr><td class="mono">passes_chave</td><td>0,728</td><td>0,272</td></tr>
+                <tr><td class="mono">toques_area</td><td>0,698</td><td>0,302</td></tr>
+                <tr><td class="mono">conducoes_prog</td><td>0,595</td><td>0,405</td></tr>
+                <tr><td class="mono">interceptacoes</td><td>0,463</td><td>0,537</td></tr>
+                <tr><td class="mono">cortes</td><td>0,446</td><td>0,554</td></tr>
+                <tr class="highlight-row"><td class="mono">desarmes_posse</td><td>0,256</td><td>0,744</td></tr>
+              </tbody>
+            </table>
+            <div class="box-accent" style="flex: 1; padding: 1.5vh 1.5vw;">
+              <p class="sub-sm">Não ocorreu nenhum caso de Heywood ($h_i^2 &lt; 1$ e $u_i^2 &gt; 0$).</p>
+              <p class="sub-sm">A variável <span class="mono">desarmes_posse</span> foi a única com $h^2 &lt; 0{,}30$.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="slide-footer">13 / 18</footer>
+    </section>
+
+    <!-- SLIDE 14: QUALIDADE DO AJUSTE -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Qualidade do Ajuste</h2>
+      </header>
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr><th>$\chi^2$</th><th>gl</th><th>Valor-$p$</th><th>RMSEA (IC 90%)</th><th>TLI</th><th>RMSR</th><th>BIC</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>51,33</td><td>24</td><td>0,00096</td><td>0,083 (0,052; 0,115)</td><td>0,939</td><td>0,030</td><td>-71,21</td></tr>
+          </tbody>
+        </table>
+
+        <ul>
+          <li>O RMSR (0,030), o TLI (0,939) e o BIC (-71,21) confirmam bom ajuste do modelo com 4 fatores.</li>
+          <li>O RMSEA (0,083) fica no limite razoável de 0,08, com IC 90% incluindo valores bons a partir de 0,052.</li>
+          <li>O teste $\chi^2$ rejeita o ajuste exato, mas com observação quanto à provável não-normalidade dos dados.</li>
+        </ul>
+      </div>
+      <footer class="slide-footer">14 / 18</footer>
+    </section>
+
+    <!-- SLIDE 15: ESCORES FATORIAIS -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Escores Fatoriais</h2>
+      </header>
+      <div class="slide-body">
+        <div class="grid-45-55">
+          <div class="col">
+            <div class="fig-card" id="chart-pairs"></div>
+            <div class="box-accent" style="padding: 1.4vh 1.5vw;">
+              <p class="sub-sm">Os escores pela regressão têm média 0 e DPs entre 0,91 e 0,99, com correlações amostrais seguindo $\Phi$ (-0,719 x -0,648 em F2&times;F4).</p>
+            </div>
+          </div>
+
+          <div class="col">
+            <table class="compact">
+              <thead>
+                <tr><th>Jogador</th><th>Clube</th><th>F1 Constr</th><th>F2 Final</th><th>F3 Criac</th><th>F4 Def</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Rodri</td><td>Man. City</td><td>3,79</td><td>0,37</td><td>0,35</td><td>0,19</td></tr>
+                <tr><td>Joshua Kimmich</td><td>Bayern</td><td>2,60</td><td>-0,06</td><td>1,89</td><td>0,68</td></tr>
+                <tr><td>Kevin De Bruyne</td><td>Man. City</td><td>-0,14</td><td>2,18</td><td>3,52</td><td>-2,36</td></tr>
+                <tr><td>Lionel Messi</td><td>PSG</td><td>0,92</td><td>5,16</td><td>3,54</td><td>-3,06</td></tr>
+                <tr><td>Jude Bellingham</td><td>Dortmund</td><td>0,41</td><td>1,32</td><td>0,35</td><td>-0,55</td></tr>
+                <tr><td>João Palhinha</td><td>Fulham</td><td>-0,71</td><td>-0,09</td><td>-1,46</td><td>1,46</td></tr>
+                <tr><td>Vinicius Souza</td><td>Espanyol</td><td>-0,86</td><td>-1,44</td><td>-1,45</td><td>1,68</td></tr>
+              </tbody>
+            </table>
+            <div class="box" style="flex: 1; padding: 2.2vh 1.8vw;">
+              <p class="sub">O modelo diferencia bem <strong>construtores</strong> (Rodri, Kimmich), <strong>criadores e finalizadores</strong> (De Bruyne, Messi), <strong>chegada à área</strong> (Bellingham) e <strong>volantes marcadores</strong> (Palhinha, Vinicius Souza).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="slide-footer">15 / 18</footer>
+    </section>
+
+    <!-- SLIDE 16: CONCLUSÕES -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title"><span class="ball3d-host" data-size="34"></span> Conclusões</h2>
+      </header>
+      <div class="slide-body">
+        <ul>
+          <li>As 12 estatísticas de 165 meio-campistas foram resumidas em <strong>4 dimensões latentes</strong> (Construção, Finalização, Criação e Defesa), com bom ajuste e estabilidade frente ao MEP.</li>
+          <li>Os escores fatoriais permitiram diferenciar perfis reais de jogadores de forma objetiva.</li>
+        </ul>
+
+        <div class="box-accent">
+          <div class="box-title">Limitações</div>
+          <ul style="gap: 1.4vh;">
+            <li class="sub">Afastamento da normalidade dos dados, exigindo cautela nos testes de Bartlett e qui-quadrado.</li>
+            <li class="sub">Alta unicidade de <span class="mono">desarmes_posse</span> ($u^2 = 0{,}744$), fora das quatro dimensões comuns.</li>
+          </ul>
+        </div>
+      </div>
+      <footer class="slide-footer">16 / 18</footer>
+    </section>
+
+    <!-- SLIDE 17: REFERÊNCIAS -->
+    <section class="slide">
+      <header class="slide-header">
+        <h2 class="slide-title">Referências</h2>
+      </header>
+      <div class="slide-body">
+        <ul style="gap: 3vh;">
+          <li>MINGOTI, S. A. <em>Análise de dados através de métodos de estatística multivariada: uma abordagem aplicada</em>. Belo Horizonte: Editora UFMG, 2005.</li>
+          <li>PARAÍBA, C. C. M. <em>Notas de aula da disciplina Métodos Multivariados A (MATD47)</em>. Salvador: Departamento de Estatística, UFBA, 2026.</li>
+          <li>VIVOVINCO. <em>2022-2023 Football Player Stats</em> (FBref). Kaggle, 2023.</li>
+        </ul>
+      </div>
+      <footer class="slide-footer">17 / 18</footer>
+    </section>
+
+    <!-- SLIDE 18: OBRIGADO -->
+    <section class="slide" style="align-items: center; justify-content: space-between; text-align: center;">
+      <div></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 2.6vh;">
+        <div class="ball3d-host" data-size="125"></div>
+        <h2 style="font-size: clamp(3.4rem, 6vw, 5.2rem); font-weight: 800; color: var(--primary-dark); letter-spacing: -0.03em; line-height: 1;">Obrigado!</h2>
+        <div class="cover-rule" style="margin-bottom: 0;"></div>
+        <div style="display: flex; flex-direction: column; gap: 0.6vh; margin-top: 1vh;">
+          <p style="font-size: clamp(1.35rem, 1.9vw, 1.75rem); font-weight: 700; color: var(--primary-dark);">Luca Ferreira Barboza</p>
+          <p class="sub muted">MATD47 &middot; Métodos Multivariados A</p>
+        </div>
+      </div>
+      <footer class="slide-footer" style="width: 100%;">18 / 18</footer>
+    </section>
+
+  </main>
+
+  <div class="prog-bar" id="progBar"></div>
+
+  <script>
+    const DATA = {"vars":["chutes","chutes_alvo","toques_area","passes_chave","passes_area","conducoes_prog","passes_certos","precisao_passe","passes_terco_final","desarmes_posse","interceptacoes","cortes"],"R":[[1,0.884,0.726,0.482,0.544,0.563,-0.131,-0.27,-0.073,-0.306,-0.39,-0.379],[0.884,1,0.697,0.498,0.549,0.569,-0.101,-0.249,-0.062,-0.259,-0.411,-0.434],[0.726,0.697,1,0.393,0.514,0.622,-0.227,-0.253,-0.237,-0.343,-0.493,-0.381],[0.482,0.498,0.393,1,0.744,0.49,0.144,-0.266,0.171,-0.337,-0.365,-0.472],[0.544,0.549,0.514,0.744,1,0.535,0.238,-0.177,0.281,-0.307,-0.378,-0.426],[0.563,0.569,0.622,0.49,0.535,1,0.003,-0.095,-0.008,-0.283,-0.444,-0.555],[-0.131,-0.101,-0.227,0.144,0.238,0.003,1,0.714,0.851,0.069,0.16,-0.051],[-0.27,-0.249,-0.253,-0.266,-0.177,-0.095,0.714,1,0.531,0.147,0.232,0.057],[-0.073,-0.062,-0.237,0.171,0.281,-0.008,0.851,0.531,1,0.094,0.16,-0.06],[-0.306,-0.259,-0.343,-0.337,-0.307,-0.283,0.069,0.147,0.094,1,0.501,0.321],[-0.39,-0.411,-0.493,-0.365,-0.378,-0.444,0.16,0.232,0.16,0.501,1,0.468],[-0.379,-0.434,-0.381,-0.472,-0.426,-0.555,-0.051,0.057,-0.06,0.321,0.468,1]],"pa_obs":[4.479,1.636,0.495,0.283,0.066,-0.011,-0.178,-0.22,-0.254,-0.319,-0.618,-0.88],"pa_sim":[0.644,0.37,0.271,0.195,0.126,0.063,-0.002,-0.07,-0.133,-0.198,-0.267,-0.354],"P":[[-0.005,1.005,0.017,0.071],[0.009,0.869,0.053,-0.025],[-0.128,0.5,-0.043,-0.413],[0.061,-0.004,0.764,-0.16],[0.185,0.126,0.688,-0.164],[0.062,0.186,0.1,-0.583],[0.972,-0.031,0.153,0.03],[0.809,-0.004,-0.506,-0.228],[0.817,0.03,0.299,0.211],[0.067,0.072,-0.148,0.455],[0.143,0.076,-0.125,0.634],[-0.071,0.058,-0.183,0.6]],"S":[[-0.167,0.97,0.523,-0.59],[-0.14,0.912,0.532,-0.613],[-0.254,0.766,0.426,-0.729],[0.048,0.501,0.841,-0.524],[0.149,0.571,0.836,-0.562],[-0.029,0.607,0.484,-0.746],[0.981,-0.132,0.125,0.075],[0.785,-0.265,-0.394,0.105],[0.835,-0.084,0.215,0.13],[0.101,-0.314,-0.331,0.488],[0.195,-0.426,-0.392,0.66],[-0.019,-0.417,-0.444,0.645]],"Phi":[[1,-0.168,0.004,0.103],[-0.168,1,0.537,-0.648],[0.004,0.537,1,-0.487],[0.103,-0.648,-0.487,1]],"scores":[[-1.32,0.3,0.03,-1.03],[1.73,-0.93,-0.94,0.15],[0.57,-1.63,-0.35,1.01],[-1.61,-0.08,0.15,-0.81],[-0.63,-0.22,-0.9,-1.09],[-0.84,0.09,-0.42,-0.16],[1.47,-0.8,-0.26,1.45],[0.47,-0.47,-0.95,1.09],[-0.27,-0.37,0.3,0.8],[-0.85,-0.23,0.68,-0.06],[0.16,-0.15,0.65,-1.24],[-1.68,2.21,0.1,-1.79],[-1.36,1.82,0.45,-0.95],[-0.12,-1.17,-1.07,0.81],[-0.32,-0,1.26,-0.7],[0.41,1.32,0.35,-0.55],[1.29,-0.71,-0.85,0.19],[1.19,-1.11,0.54,0.17],[1.16,-0.24,-0.1,1.25],[0.42,-0.3,-0.8,0.28],[-1.27,0.07,-0.73,0.17],[-0.67,2.81,0.05,-1.2],[-0.54,-0.8,0.15,0.63],[-0.05,0.61,2.82,-0.73],[-0.29,0.44,1.3,-1.48],[1.19,-0.7,-0.21,0.42],[0.65,0.41,0.87,-0.15],[0.73,-0.36,-0.87,0.54],[0.84,-0.21,0.52,0.1],[1.31,-0.39,-0.5,-0.24],[0.96,-1.31,-0.71,0.86],[-0.18,-0.13,-0.86,0.34],[1.11,-0.67,-0.27,0.47],[-0.68,-1.38,-0.39,0.63],[-0.65,-1.03,-1.13,-0.12],[0.36,-0.64,-0.62,0.67],[-0.89,-0.29,1.34,-0.53],[-0.14,2.18,3.52,-2.36],[0.68,0.81,1.98,-0.1],[-0.42,-0.43,0.56,-0.43],[-0.19,-0.2,-0.95,1.31],[-1.11,-1.15,-0.47,0.1],[-1.84,0.71,0.18,-0.07],[-0.53,0.24,-0.08,0.63],[0.66,0.18,0.55,0.01],[-0.61,1.32,0.44,-1.12],[-0.36,1.2,1.73,-0.78],[1.22,-1.27,-0.04,0.08],[0.75,1.31,-0.34,-1.56],[0.1,-0.34,-0.31,0.18],[-1.04,1.33,-0.26,-1.01],[-0.69,-1.31,-1.1,1.07],[1.1,0.02,0.87,0.09],[1.69,-0.78,0.11,0.99],[-1.79,1.17,1.74,-0.54],[-1.09,1.48,1.45,-1.08],[0.7,0.3,-0.1,-0.42],[0.47,-0.81,0.79,-0.76],[-1.25,-0.68,-0.66,0.33],[-0.28,-0.26,0.52,-0.73],[0.38,-0.04,1.1,-0.8],[0.76,0.08,-0.23,-0.67],[0.36,-0.42,0.43,0.16],[-1.55,2.34,0.64,-1.62],[-0.63,-1.27,-0.61,1.76],[-0.03,-0.95,-1.41,0.77],[1.56,-0.3,-0.27,0.49],[-0.41,-0.43,0.26,-0.4],[-0.57,-0.91,-0.73,0.4],[-0.7,-0.72,0.65,0.71],[-0.29,0.74,-0.55,-0.3],[-1.55,0.27,0.86,-0.87],[-1.42,0.66,0.27,0.15],[-1.16,-0.87,-1.01,1],[2.6,-0.06,1.89,0.68],[-0.5,-0.08,-0.18,1.17],[0.17,-0.24,-0.72,-0.06],[-0.04,0.9,1.14,-0.14],[0.34,-0.57,-1.12,0.45],[-0.69,1.52,0.15,-1.48],[0.1,-1.23,-0.67,-0.29],[-1.44,-0.42,-0.84,0.89],[0.6,0.36,0.79,0.1],[0.06,0.32,-1.02,1.25],[-1.46,-0.22,0.03,0.26],[-0.25,-0.79,-1.03,0.98],[2.05,-1.35,-1.16,-0.09],[0.27,-0.27,-0.56,0.8],[-0.48,-0.19,-0.31,-0.2],[-1.36,-0.87,-0.62,1.31],[0.66,-0.28,-0.03,0.18],[1.05,1.05,-0.49,0.03],[0.18,-1.11,-0.95,0.94],[-0.4,0.17,-0.46,-0.1],[0.28,-0.05,0.31,0.07],[-0.12,-1.38,-1.19,0.82],[0.07,1.61,0.48,-0.47],[0.1,-1.34,-1.02,0.35],[0.92,5.16,3.54,-3.06],[0.2,0.56,0.99,0.29],[-0.65,0.88,0.76,-1.23],[0.31,-0.81,0.42,0.36],[-1.33,1.01,-0.46,0.28],[-0.64,-0.39,-0.83,-0.67],[-0.42,2.46,0.4,-2.27],[0.98,0.56,-0.49,1.48],[1.39,1.63,2.57,-2.24],[-0.63,0.25,-0.44,-0.44],[-0.7,0.38,1.29,-1.08],[-0.39,-0.18,-1.18,0.37],[-0.71,-0.09,-1.46,1.46],[1.52,-0.75,0.46,0.41],[1.78,-0.2,-0.08,1.03],[1.47,-0.15,0.49,-1.02],[-0.85,0.99,0.66,-0.58],[-1.58,0.32,1.38,-0.77],[0.88,-0.34,-0.03,-0.61],[-0.78,-0.15,-0.54,0.04],[0.71,0.16,-0.68,0.71],[-0.52,0.55,-0.34,-0.53],[-0.91,-0.64,-0.07,0.1],[-1.63,-1.08,-0.1,1.14],[1.2,-0.32,-0.53,0.51],[-0.61,0.08,0.49,0.31],[0.11,-0.41,0.1,0.82],[3.79,0.37,0.35,0.19],[0.6,-0.98,-1.45,1.26],[0.48,-0.53,-1.02,0.41],[1.56,-0.93,-0.36,0.51],[0.32,-1.23,-0.93,1.14],[0.09,0.48,0.58,-0.2],[-0.71,1.25,-0.22,-1.76],[0.04,0.78,1.75,0.32],[-0.92,-0.47,-0.94,0.55],[1.01,0.06,0.17,-2.09],[0.56,-0.3,-0.95,0.41],[-0.47,2.22,1.2,-0.9],[-1.15,-0.28,-0.74,0.99],[-0.86,-1.44,-1.45,1.68],[0.55,-0.69,-0.69,0.32],[0.96,-0.73,-0.63,0.9],[-0.25,0.34,1.66,0.25],[0.22,0.91,1.19,-0.77],[0.78,0.12,0.35,-0.52],[-1.33,-1.21,-0.64,0.76],[0.33,-0.22,-0.6,-0.25],[1.1,-0.12,0.53,0.42],[-0.9,0.13,0.86,0.04],[-0.02,-0.27,0.35,-0.55],[-0.32,-0.41,-1.49,1.01],[-0.18,-0.89,-1.19,1.22],[-1.78,-0.14,-0.27,1.38],[1.61,-0.33,-0.03,0.52],[0.48,-0.86,-0.21,0.87],[-1.04,0.38,-0.44,-0.11],[2.54,-0.16,-0.44,-0.38],[-1.03,1.33,0.13,-1.81],[0.35,-0.37,-0.89,0.82],[0.16,-0.25,0.74,0.56],[-0.77,0.91,-0.41,-1.3],[0.3,0.01,0.17,-0.71],[-1.12,0.32,-1.21,0.32],[1.27,0.36,-0.45,-0.21],[0.52,-1.32,-0.84,0.66],[-0.21,2.2,1.58,-2.01]],"hists":[{"name":"chutes","breaks":[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5],"density":[0.2182,0.5576,0.6545,0.303,0.1697,0.0727,0.0121,0,0,0.0121],"mean":1.236,"sd":0.655},{"name":"chutes_alvo","breaks":[0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2],"density":[1.3333,1.7879,1,0.4545,0.2424,0.0909,0.0606,0,0,0.0303],"mean":0.391,"sd":0.29},{"name":"toques_area","breaks":[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5],"density":[0.3152,0.4606,0.3879,0.2303,0.2303,0.1333,0.0606,0.0848,0.0606,0.0121,0,0.0121,0.0121],"mean":1.605,"sd":1.191},{"name":"passes_chave","breaks":[0,0.5,1,1.5,2,2.5,3,3.5,4],"density":[0.2909,0.6545,0.4121,0.3152,0.1939,0.1091,0.0121,0.0121],"mean":1.226,"sd":0.718},{"name":"passes_area","breaks":[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5],"density":[0.497,0.8,0.4485,0.1697,0.0242,0.0242,0.0121,0.0121,0,0.0121],"mean":0.928,"sd":0.655},{"name":"conducoes_prog","breaks":[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5],"density":[0.2303,0.4,0.5212,0.2909,0.1697,0.2061,0.0848,0.0727,0.0242],"mean":1.562,"sd":0.947},{"name":"passes_certos","breaks":[15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90],"density":[0.0048,0.0218,0.023,0.0303,0.0242,0.0352,0.0206,0.0194,0.0133,0.0036,0,0.0012,0.0012,0,0.0012],"mean":39.565,"sd":12.328},{"name":"precisao_passe","breaks":[60,62,64,66,68,70,72,74,76,78,80,82,84,86,88,90,92,94,96],"density":[0.003,0.003,0.0061,0.0061,0.0182,0.0303,0.0182,0.0545,0.0333,0.0545,0.0727,0.0667,0.0697,0.0303,0.0212,0.0061,0.003,0.003],"mean":79.751,"sd":6.169},{"name":"passes_terco_final","breaks":[1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5],"density":[0.0606,0.0606,0.2061,0.2061,0.303,0.2061,0.1697,0.1939,0.1576,0.1576,0.0606,0.0364,0.0485,0.0485,0.0364,0.0242,0.0242],"mean":4.224,"sd":1.77},{"name":"desarmes_posse","breaks":[0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.8],"density":[0.0303,0.0909,0.2424,0.8182,0.9697,0.9394,0.6364,0.5152,0.303,0.2727,0.0606,0.0303,0.0606,0.0303],"mean":1.15,"sd":0.451},{"name":"interceptacoes","breaks":[0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2,2.2,2.4],"density":[0.2727,0.2727,0.6667,0.7576,0.3333,1.1515,0.8182,0.4242,0.0909,0.0606,0.1212,0.0303],"mean":0.974,"sd":0.46},{"name":"cortes","breaks":[0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.8,3,3.2],"density":[0.2424,0.5758,0.4545,0.6364,0.7879,0.4848,0.5455,0.3636,0.3636,0.1818,0.2121,0.0909,0,0.0303,0,0.0303],"mean":1.042,"sd":0.598}]};
+
+    // 0. Bola de Futebol 3D SVG Estática (Icosaedro Truncado na esfera + iluminação 3D)
+    (function initBalls3D() {
+      const phi = (1 + Math.sqrt(5)) / 2;
+      const norm = v => {
+        const l = Math.hypot(v[0], v[1], v[2]);
+        return [v[0]/l, v[1]/l, v[2]/l];
+      };
+      const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+      const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+      const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+      const lerpSph = (a, b, t) => norm([a[0]*(1-t)+b[0]*t, a[1]*(1-t)+b[1]*t, a[2]*(1-t)+b[2]*t]);
+
+      const rawV = [];
+      [-1, 1].forEach(s1 => [-1, 1].forEach(s2 => {
+        rawV.push(norm([0, s1, s2*phi]));
+        rawV.push(norm([s1, s2*phi, 0]));
+        rawV.push(norm([s2*phi, 0, s1]));
+      }));
+
+      const adj = rawV.map((v, i) => {
+        const nb = [];
+        rawV.forEach((u, j) => { if (i !== j && dot(v, u) > 0.4) nb.push(j); });
+        const ref = sub(rawV[nb[0]], v);
+        const t1 = norm(cross(v, ref));
+        const t2 = norm(cross(v, t1));
+        nb.sort((a, b) => {
+          const da = sub(rawV[a], v), db = sub(rawV[b], v);
+          return Math.atan2(dot(da, t2), dot(da, t1)) - Math.atan2(dot(db, t2), dot(db, t1));
+        });
+        return nb;
+      });
+
+      const faces = [];
+      function subdivPoly(verts) {
+        const out = [];
+        for (let i = 0; i < verts.length; i++) {
+          const a = verts[i], b = verts[(i + 1) % verts.length];
+          out.push(a, lerpSph(a, b, 1/3), lerpSph(a, b, 2/3));
+        }
+        return out;
+      }
+
+      rawV.forEach((v, i) => {
+        const pts = adj[i].map(j => lerpSph(v, rawV[j], 1/3));
+        faces.push({ type: "pent", pts: subdivPoly(pts), center: v });
+      });
+
+      for (let i = 0; i < 12; i++) {
+        for (let j = i + 1; j < 12; j++) {
+          if (dot(rawV[i], rawV[j]) <= 0.4) continue;
+          for (let k = j + 1; k < 12; k++) {
+            if (dot(rawV[i], rawV[k]) <= 0.4 || dot(rawV[j], rawV[k]) <= 0.4) continue;
+            let a = rawV[i], b = rawV[j], c = rawV[k];
+            const cen = norm([a[0]+b[0]+c[0], a[1]+b[1]+c[1], a[2]+b[2]+c[2]]);
+            if (dot(cross(sub(b, a), sub(c, a)), cen) < 0) { const tmp = b; b = c; c = tmp; }
+            const pts = [
+              lerpSph(a, b, 1/3), lerpSph(a, b, 2/3),
+              lerpSph(b, c, 1/3), lerpSph(b, c, 2/3),
+              lerpSph(c, a, 1/3), lerpSph(c, a, 2/3)
+            ];
+            faces.push({ type: "hex", pts: subdivPoly(pts), center: cen });
+          }
+        }
+      }
+
+      const light = norm([-0.42, -0.52, 0.74]);
+      function rot(v, rx, ry) {
+        const cy = Math.cos(ry), sy = Math.sin(ry);
+        const x1 = v[0]*cy + v[2]*sy, z1 = -v[0]*sy + v[2]*cy;
+        const cx = Math.cos(rx), sx = Math.sin(rx);
+        return [x1, v[1]*cx - z1*sx, v[1]*sx + z1*cx];
+      }
+
+      const rx = 0.28, ry = 0.42;
+      document.querySelectorAll(".ball3d-host").forEach((host, uid) => {
+        const size = Number(host.dataset.size || 36);
+        const showShadow = size >= 90;
+        const R = 82, cx = 100, cy = showShadow ? 94 : 100;
+        const vh = showShadow ? 205 : 200;
+        const vis = [];
+        faces.forEach(f => {
+          const rc = rot(f.center, rx, ry);
+          if (rc[2] < -0.18) return;
+          vis.push({ type: f.type, rc, rpts: f.pts.map(p => rot(p, rx, ry)) });
+        });
+        vis.sort((a, b) => a.rc[2] - b.rc[2]);
+
+        let polys = "";
+        vis.forEach(f => {
+          const lum = Math.max(0, dot(f.rc, light));
+          let fill, stroke;
+          if (f.type === "pent") {
+            fill = `rgb(${Math.round(20+lum*42)},${Math.round(44+lum*72)},${Math.round(28+lum*46)})`;
+            stroke = "#13291b";
+          } else {
+            fill = `rgb(${Math.round(196+lum*59)},${Math.round(208+lum*47)},${Math.round(199+lum*56)})`;
+            stroke = "#9bb3a2";
+          }
+          const ptsStr = f.rpts.map(p => `${(cx + p[0]*R).toFixed(1)},${(cy + p[1]*R).toFixed(1)}`).join(" ");
+          polys += `<polygon points="${ptsStr}" fill="${fill}" stroke="${stroke}" stroke-width="${size<50?2.0:1.15}" stroke-linejoin="round"/>`;
+        });
+
+        host.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 200 ${vh}" style="display:inline-block;vertical-align:middle;">
+          <defs>
+            <clipPath id="bclip-${uid}"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath>
+            <radialGradient id="bspec-${uid}" cx="33%" cy="28%" r="65%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>
+              <stop offset="32%" stop-color="#ffffff" stop-opacity="0.12"/>
+              <stop offset="72%" stop-color="#193824" stop-opacity="0.06"/>
+              <stop offset="100%" stop-color="#0d2014" stop-opacity="0.34"/>
+            </radialGradient>
+            <radialGradient id="bsh-${uid}" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#193824" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#193824" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          ${showShadow ? `<ellipse cx="${cx}" cy="189" rx="58" ry="10" fill="url(#bsh-${uid})"/>` : ""}
+          <circle cx="${cx}" cy="${cy}" r="${R}" fill="#e6efe8"/>
+          <g clip-path="url(#bclip-${uid})">${polys}</g>
+          <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#bspec-${uid})" stroke="#2d5a3d" stroke-width="${size<50?3.2:1.8}"/>
+        </svg>`;
+      });
+    })();
+
+    // Cor divergente sóbria: verde (#2d5a3d) positivo / grafite suave (#5a635e) negativo
+    function divColor(v) {
+      const t = Math.max(-1, Math.min(1, v));
+      if (t >= 0) {
+        return `rgb(${Math.round(255-t*210)},${Math.round(255-t*165)},${Math.round(255-t*194)})`;
+      } else {
+        const a = -t;
+        return `rgb(${Math.round(255-a*165)},${Math.round(255-a*156)},${Math.round(255-a*161)})`;
+      }
+    }
+
+    // 1. Histogramas das 12 Variáveis
+    (function renderHist() {
+      const W = 700, H = 580, cols = 4, rows = 3;
+      const cw = W / cols, ch = (H - 30) / rows;
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      s += `<text x="${W/2}" y="20" text-anchor="middle" font-size="16" font-weight="700" fill="#193824">Histogramas das 12 Variáveis</text>`;
+      DATA.hists.forEach((h, idx) => {
+        const c = idx % cols, r = Math.floor(idx / cols);
+        const ox = c * cw + 8, oy = 30 + r * ch + 22;
+        const pw = cw - 14, ph = ch - 30;
+        const xmin = h.breaks[0], xmax = h.breaks[h.breaks.length - 1];
+        const pts = [];
+        let ymax = Math.max(...h.density);
+        for (let i = 0; i <= 40; i++) {
+          const x = xmin + (xmax - xmin) * (i / 40);
+          const y = (1 / (h.sd * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - h.mean) / h.sd, 2));
+          if (y > ymax) ymax = y;
+          pts.push([x, y]);
+        }
+        ymax *= 1.06;
+        s += `<text x="${ox + pw/2}" y="${oy - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#2d5a3d">${h.name}</text>`;
+        s += `<rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="#f7fbf8" stroke="#dbe8de" stroke-width="1"/>`;
+        for (let b = 0; b < h.density.length; b++) {
+          const x1 = ox + ((h.breaks[b] - xmin) / (xmax - xmin)) * pw;
+          const x2 = ox + ((h.breaks[b+1] - xmin) / (xmax - xmin)) * pw;
+          const bh = (h.density[b] / ymax) * ph;
+          s += `<rect class="anim-bar" style="animation-delay:${(0.1 + b*0.03).toFixed(2)}s" x="${x1.toFixed(1)}" y="${(oy + ph - bh).toFixed(1)}" width="${Math.max(1.5, x2 - x1 - 0.8).toFixed(1)}" height="${bh.toFixed(1)}" fill="#4c805e" fill-opacity="0.72"/>`;
+        }
+        const d = pts.map((p, i) => {
+          const px = ox + ((p[0] - xmin) / (xmax - xmin)) * pw;
+          const py = oy + ph - (p[1] / ymax) * ph;
+          return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
+        }).join(" ");
+        s += `<path d="${d}" fill="none" stroke="#193824" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+      });
+      s += `</svg>`;
+      document.getElementById("chart-hist").innerHTML = s;
+    })();
+
+    // 2. Matriz de Correlações GIGANTE (Slide 5 inteiro, números grandes!)
+    (function renderCorr() {
+      const n = DATA.vars.length;
+      const W = 1040, H = 560, ox = 215, oy = 115, cellW = 62, cellH = 38;
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      for (let i = 0; i < n; i++) {
+        if (i < n - 1) {
+          s += `<text x="${ox - 12}" y="${oy + i*cellH + cellH*0.67}" text-anchor="end" font-size="16" font-weight="600" fill="#18241d">${DATA.vars[i]}</text>`;
+        }
+        if (i > 0) {
+          const tx = ox + i*cellW + cellW*0.42, ty = oy - 10;
+          s += `<text x="${tx}" y="${ty}" text-anchor="start" font-size="15.5" font-weight="600" fill="#18241d" transform="rotate(-35 ${tx} ${ty})">${DATA.vars[i]}</text>`;
+        }
+        for (let j = i + 1; j < n; j++) {
+          const v = DATA.R[i][j];
+          const bg = divColor(v);
+          const tc = Math.abs(v) > 0.56 ? "#ffffff" : "#18241d";
+          s += `<rect class="hm-cell" x="${ox + j*cellW}" y="${oy + i*cellH}" width="${cellW-2}" height="${cellH-2}" fill="${bg}" rx="3"/>`;
+          s += `<text x="${ox + j*cellW + cellW/2}" y="${oy + i*cellH + cellH*0.66}" text-anchor="middle" font-size="16" font-weight="700" fill="${tc}">${v.toFixed(2)}</text>`;
+        }
+      }
+      const lx = ox + n*cellW + 18, ly = oy, lh = (n-1)*cellH;
+      s += `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2d5a3d"/><stop offset="50%" stop-color="#ffffff"/><stop offset="100%" stop-color="#5a635e"/></linearGradient></defs>`;
+      s += `<rect x="${lx}" y="${ly}" width="18" height="${lh}" fill="url(#cg)" stroke="#c5d4c8"/>`;
+      [1, 0.5, 0, -0.5, -1].forEach((val, idx) => {
+        const yy = ly + (idx / 4) * lh;
+        s += `<text x="${lx + 26}" y="${yy + 5}" font-size="14" font-weight="600" fill="#4f6356">${val.toFixed(1)}</text>`;
+      });
+      s += `</svg>`;
+      document.getElementById("chart-corr").innerHTML = s;
+    })();
+
+    // 3. Análise Paralela
+    (function renderPA() {
+      const W = 660, H = 560, ml = 56, mr = 18, mt = 38, mb = 78;
+      const pw = W - ml - mr, ph = H - mt - mb;
+      const ymin = -1.0, ymax = 4.7;
+      const sx = i => ml + (i / 11) * pw;
+      const sy = v => mt + ph - ((v - ymin) / (ymax - ymin)) * ph;
+
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      s += `<text x="${W/2}" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="#193824">Análise Paralela</text>`;
+      [-1, 0, 1, 2, 3, 4].forEach(yv => {
+        const y = sy(yv);
+        s += `<line x1="${ml}" y1="${y}" x2="${ml+pw}" y2="${y}" stroke="${yv===0?'#a9c2b0':'#eaf2ec'}" stroke-width="${yv===0?1.5:1}"/>`;
+        s += `<text x="${ml-10}" y="${y+5}" text-anchor="end" font-size="13.5" font-weight="600" fill="#4f6356">${yv}</text>`;
+      });
+      for (let i = 0; i < 12; i++) {
+        const x = sx(i);
+        s += `<line x1="${x}" y1="${mt}" x2="${x}" y2="${mt+ph}" stroke="#f2f7f3" stroke-width="1"/>`;
+        s += `<text x="${x}" y="${mt+ph+22}" text-anchor="middle" font-size="13.5" font-weight="600" fill="#4f6356">${i+1}</text>`;
+      }
+      s += `<text x="${ml + pw/2}" y="${mt+ph+48}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#18241d">Número do Fator</text>`;
+      s += `<text x="18" y="${mt + ph/2}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#18241d" transform="rotate(-90 18 ${mt + ph/2})">Autovalor</text>`;
+
+      const dSim = DATA.pa_sim.map((v, i) => `${i===0?'M':'L'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+      s += `<path d="${dSim}" fill="none" stroke="#5a635e" stroke-width="2.5" stroke-dasharray="8,5"/>`;
+      DATA.pa_sim.forEach((v, i) => {
+        const x = sx(i), y = sy(v);
+        s += `<polygon points="${x},${y-6} ${x+6},${y+5} ${x-6},${y+5}" fill="#5a635e"/>`;
+      });
+
+      const dObs = DATA.pa_obs.map((v, i) => `${i===0?'M':'L'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+      s += `<path class="anim-draw" d="${dObs}" fill="none" stroke="#2d5a3d" stroke-width="3"/>`;
+      DATA.pa_obs.forEach((v, i) => {
+        s += `<circle cx="${sx(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="5.5" fill="#2d5a3d"/>`;
+      });
+
+      const ly = H - 12;
+      s += `<line x1="130" y1="${ly-5}" x2="165" y2="${ly-5}" stroke="#2d5a3d" stroke-width="3"/><circle cx="147.5" cy="${ly-5}" r="5" fill="#2d5a3d"/>`;
+      s += `<text x="174" y="${ly}" font-size="14" font-weight="600" fill="#18241d">Observado (AF)</text>`;
+      s += `<line x1="320" y1="${ly-5}" x2="355" y2="${ly-5}" stroke="#5a635e" stroke-width="2.5" stroke-dasharray="7,4"/><polygon points="337.5,${ly-11} 343.5,${ly} 331.5,${ly}" fill="#5a635e"/>`;
+      s += `<text x="364" y="${ly}" font-size="14" font-weight="600" fill="#18241d">Referência Aleatória (Simulado)</text>`;
+
+      s += `</svg>`;
+      document.getElementById("chart-pa").innerHTML = s;
+    })();
+
+    // 4 e 5. Mapas de Calor P e S
+    function renderHeatmap(elId, mat, title) {
+      const W = 560, H = 530, ox = 152, oy = 40, cw = 98, ch = 37;
+      const fNames = ["F1_Construcao", "F2_Finalizacao", "F3_Criacao", "F4_Defesa"];
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      s += `<text x="${ox + 2*cw}" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#193824">${title}</text>`;
+      DATA.vars.forEach((vName, i) => {
+        s += `<text x="${ox - 10}" y="${oy + i*ch + ch*0.66}" text-anchor="end" font-size="13.5" font-weight="600" fill="#18241d">${vName}</text>`;
+        for (let j = 0; j < 4; j++) {
+          const val = mat[i][j];
+          const bg = divColor(val);
+          const tc = Math.abs(val) > 0.54 ? "#ffffff" : "#18241d";
+          s += `<rect class="hm-cell" x="${ox + j*cw}" y="${oy + i*ch}" width="${cw-2}" height="${ch-2}" fill="${bg}" rx="3"/>`;
+          s += `<text x="${ox + j*cw + cw/2}" y="${oy + i*ch + ch*0.65}" text-anchor="middle" font-size="14" font-weight="700" fill="${tc}">${val.toFixed(2)}</text>`;
+        }
+      });
+      fNames.forEach((fn, j) => {
+        s += `<text x="${ox + j*cw + cw/2}" y="${oy + 12*ch + 24}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2d5a3d">${fn}</text>`;
+      });
+      s += `</svg>`;
+      document.getElementById(elId).innerHTML = s;
+    }
+    renderHeatmap("chart-P", DATA.P, "Cargas Fatoriais");
+    renderHeatmap("chart-S", DATA.S, "Correlação Variável-Fator");
+
+    // 6. Diagrama Fatorial
+    (function renderDiag() {
+      const W = 700, H = 565;
+      const ordVars = [
+        ["passes_certos", 0, 0.97], ["passes_terco_final", 0, 0.82], ["precisao_passe", 0, 0.81],
+        ["chutes", 1, 1.01], ["chutes_alvo", 1, 0.87], ["toques_area", 1, 0.50],
+        ["passes_chave", 2, 0.76], ["passes_area", 2, 0.69],
+        ["interceptacoes", 3, 0.63], ["cortes", 3, 0.60], ["conducoes_prog", 3, -0.58], ["desarmes_posse", 3, 0.46]
+      ];
+      const fNodes = [
+        { name: "F1_Construcao", x: 472, y: 92 },
+        { name: "F2_Finalizacao", x: 472, y: 218 },
+        { name: "F3_Criacao", x: 472, y: 328 },
+        { name: "F4_Defesa", x: 472, y: 458 }
+      ];
+      let s = `<svg viewBox="0 0 ${W} ${H}">
+        <defs>
+          <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L10,5 L0,9 z" fill="#2d5a3d"/>
+          </marker>
+          <marker id="an" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,1 L10,5 L0,9 z" fill="#5a635e"/>
+          </marker>
+        </defs>
+        <text x="${W/2}" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="#193824">Diagrama Fatorial</text>`;
+
+      ordVars.forEach(([v, fi, val], idx) => {
+        const vy = 54 + idx * 43;
+        const fn = fNodes[fi];
+        const x1 = fn.x - 74, y1 = fn.y, x2 = 178, y2 = vy;
+        const neg = val < 0;
+        const col = neg ? "#5a635e" : "#2d5a3d";
+        const dash = neg ? 'stroke-dasharray="7,4"' : "";
+        s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.2" ${dash} marker-end="url(#${neg?'an':'ag'})"/>`;
+        s += `<line class="anim-flow" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.2" stroke-opacity="0.35" stroke-dasharray="6,18"/>`;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        s += `<rect x="${mx-24}" y="${my-11}" width="48" height="22" rx="4" fill="#ffffff"/>`;
+        s += `<text x="${mx}" y="${my+5}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${col}">${val.toFixed(2)}</text>`;
+        s += `<rect x="14" y="${vy-15}" width="158" height="30" rx="5" fill="#ffffff" stroke="#2d5a3d" stroke-width="1.4"/>`;
+        s += `<text x="93" y="${vy+5}" text-anchor="middle" font-size="13.2" font-weight="600" fill="#18241d">${v}</text>`;
+      });
+
+      const arcs = [
+        { x: 548, y1: 218, y2: 328, cx: 615, r: 0.54, lx: 592, ly: 273 },
+        { x: 548, y1: 328, y2: 458, cx: 622, r: -0.49, lx: 596, ly: 393 },
+        { x: 548, y1: 218, y2: 458, cx: 696, r: -0.65, lx: 652, ly: 338 }
+      ];
+      arcs.forEach(a => {
+        const neg = a.r < 0;
+        const col = neg ? "#5a635e" : "#2d5a3d";
+        const dash = neg ? 'stroke-dasharray="7,4"' : "";
+        s += `<path d="M ${a.x},${a.y1} Q ${a.cx},${(a.y1+a.y2)/2} ${a.x},${a.y2}" fill="none" stroke="${col}" stroke-width="2.2" ${dash} marker-start="url(#${neg?'an':'ag'})" marker-end="url(#${neg?'an':'ag'})"/>`;
+        s += `<rect x="${a.lx-24}" y="${a.ly-11}" width="48" height="22" rx="4" fill="#ffffff"/>`;
+        s += `<text x="${a.lx}" y="${a.ly+5}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${col}">${a.r.toFixed(2)}</text>`;
+      });
+
+      fNodes.forEach(fn => {
+        s += `<rect x="${fn.x-74}" y="${fn.y-20}" width="148" height="40" rx="20" fill="#2d5a3d"/>`;
+        s += `<text x="${fn.x}" y="${fn.y+5}" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">${fn.name}</text>`;
+      });
+
+      s += `</svg>`;
+      document.getElementById("chart-diag").innerHTML = s;
+    })();
+
+    // 7. Matriz de Dispersão dos Escores
+    (function renderPairs() {
+      const W = 500, H = 485, pad = 10, gap = 6;
+      const labels = ["F1: Construção", "F2: Finalização", "F3: Criação", "F4: Defesa"];
+      const sz = (W - pad*2 - gap*3) / 4;
+      const mins = [0,1,2,3].map(j => Math.min(...DATA.scores.map(r => r[j])) - 0.3);
+      const maxs = [0,1,2,3].map(j => Math.max(...DATA.scores.map(r => r[j])) + 0.3);
+
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      s += `<text x="${W/2}" y="20" text-anchor="middle" font-size="15" font-weight="700" fill="#193824">Matriz de Dispersão dos Escores</text>`;
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const ox = pad + c * (sz + gap);
+          const oy = 30 + r * (sz + gap);
+          s += `<rect x="${ox}" y="${oy}" width="${sz}" height="${sz}" fill="${r===c?'#f4f9f5':'#ffffff'}" stroke="#cfe3d4" stroke-width="1.2"/>`;
+          if (r === c) {
+            s += `<text x="${ox + sz/2}" y="${oy + sz/2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#2d5a3d">${labels[r]}</text>`;
+          } else {
+            for (let k = 0; k < DATA.scores.length; k++) {
+              const x = ox + ((DATA.scores[k][c] - mins[c]) / (maxs[c] - mins[c])) * (sz - 10) + 5;
+              const y = oy + sz - ((DATA.scores[k][r] - mins[r]) / (maxs[r] - mins[r])) * (sz - 10) - 5;
+              s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.3" fill="#2d5a3d" fill-opacity="0.65"/>`;
+            }
+          }
+        }
+      }
+      s += `</svg>`;
+      document.getElementById("chart-pairs").innerHTML = s;
+    })();
+
+    // Navegação limpa por teclado + F para tela cheia
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const progBar = document.getElementById('progBar');
+      let current = 0;
+
+      function showSlide(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        slides.forEach((sl, i) => {
+          sl.classList.remove('active', 'is-prev');
+          if (i === current) sl.classList.add('active');
+          else if (i < current) sl.classList.add('is-prev');
+        });
+        progBar.style.width = `${(((current + 1) / slides.length) * 100).toFixed(1)}%`;
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          e.preventDefault();
+          showSlide(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(current - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          showSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          showSlide(slides.length - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+          else document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>
